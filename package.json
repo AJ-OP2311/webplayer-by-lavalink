@@ -1,0 +1,26 @@
+{
+  "name": "swelly-studio",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "description": "Swelly Studio – React music player and secure source-aware audio API",
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c red,cyan \"node --watch server/index.js\" \"vite --host 0.0.0.0\"",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server/index.js && node --check server/lavalink.js && node --check server/stream.js && node --test tests/*.test.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.1.2",
+    "vite": "^6.3.5"
+  }
+}
