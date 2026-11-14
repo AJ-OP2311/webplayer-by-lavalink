@@ -1,7 +1,7 @@
 {
   "port": 3000,
   "bindHost": "0.0.0.0",
-  "allowedOrigins": ["http://localhost:5173", "http://127.0.0.1:5173","https://webplayer-by-lavalink.vercel.app/"],
+  "allowedOrigins": ["http://localhost:5173", "http://127.0.0.1:5173","https://webplayer-by-lavalink.vercel.app"],
   "lavalink": { "url": "http://dono-03.danbot.host:4722", "password": "meJust@jop2311" },
   "audio": { "upstreamTimeoutMs": 600000, "maxActiveStreams": 4, "cacheTracks": 20, "maxCacheMB": 512, "maxTrackMB": 100 }
 }
