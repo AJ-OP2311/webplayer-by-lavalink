@@ -73,6 +73,15 @@ async function handler(req, res) {
         if (!q) return json(res, { tracks: [], kind: 'empty' });
         return json(res, await engine.search(q, source));
       }
+      if (pathname === '/api/playlist-search' && req.method === 'GET') {
+        const q = safe(url.searchParams.get('q'), 200);
+        if (!q) return json(res, { playlists: [] });
+        try { return json(res, { playlists: await engine.searchPlaylists(q) }); }
+        catch (e) { return json(res, { playlists: [], error: e.message }); }
+      }
+      if (pathname === '/api/playlist' && req.method === 'GET') {
+        return json(res, await engine.loadPlaylist(safe(url.searchParams.get('id'), 64)));
+      }
       if (pathname === '/api/discover' && req.method === 'GET') {
         if (discovery.payload && Date.now() - discovery.time < 90000) return json(res, discovery.payload);
         const queries = ['bollywood romantic songs', 'phonk slowed', 'indie pop hits', 'lofi focus beats'];

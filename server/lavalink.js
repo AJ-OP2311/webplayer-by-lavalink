@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
-
+import { searchYoutubePlaylists } from './ytplaylists.js';
 // Public-facing choices are independent of the playback backend.
 export const SOURCES = Object.freeze({
-  youtube:    { name: 'YouTube', prefix: 'ytmsearch:', mode: 'direct' },
-  spotify:    { name: 'Spotify', prefix: 'spsearch:', mode: 'mirror' },
-  apple:      { name: 'Apple Music', prefix: 'amsearch:', mode: 'mirror' },
-  deezer:     { name: 'Deezer', prefix: 'dzsearch:', mode: 'direct' },
-  jiosaavn:   { name: 'JioSaavn', prefix: 'jssearch:', mode: 'direct' },
-  gaana:      { name: 'Gaana', prefix: 'gnsearch:', mode: 'direct' },
+  youtube: { name: 'YouTube', prefix: 'ytmsearch:', mode: 'direct' },
+  spotify: { name: 'Spotify', prefix: 'spsearch:', mode: 'mirror' },
+  apple: { name: 'Apple Music', prefix: 'amsearch:', mode: 'mirror' },
+  deezer: { name: 'Deezer', prefix: 'dzsearch:', mode: 'direct' },
+  jiosaavn: { name: 'JioSaavn', prefix: 'jssearch:', mode: 'direct' },
+  gaana: { name: 'Gaana', prefix: 'gnsearch:', mode: 'direct' },
   soundcloud: { name: 'SoundCloud', prefix: 'scsearch:', mode: 'direct / mirror' },
-  audiomack:  { name: 'Audiomack', prefix: 'amksearch:', mode: 'direct' }
+  audiomack: { name: 'Audiomack', prefix: 'amksearch:', mode: 'direct' }
 });
 
 const HOSTS = [
@@ -170,6 +170,23 @@ export function createLavalink(config) {
       return { supported: true, tracks: [], source, error: error.message };
     }
   }
+
+
+  async function loadPlaylist(id, limit = 200) {
+    const listId = String(id || '').trim();
+    if (!/^[\w-]{10,64}$/.test(listId)) throw new Error('Invalid playlist id');
+    const key = 'pl:' + listId, hit = cache.get(key);
+    if (hit && Date.now() - hit.time < 300000) return hit.value;
+    const json = await request(`/v4/loadtracks?identifier=${encodeURIComponent('https://www.youtube.com/playlist?list=' + listId)}`, 60000);
+    if (json.loadType === 'error') throw new Error(String(json.data?.message || 'Playlist could not be loaded').slice(0, 240));
+    if (json.loadType !== 'playlist') throw new Error('Playlist not found or it is private.');
+    const all = Array.isArray(json.data?.tracks) ? json.data.tracks : [];
+    // `encoded` hata do: YouTube ko sirf identifier chahiye, play ke time resolve hoga
+    const tracks = all.slice(0, limit).map(normalize).map(({ encoded, ...t }) => t);
+    const value = { name: json.data?.info?.name || 'YouTube playlist', tracks, total: all.length };
+    cache.set(key, { time: Date.now(), value });
+    return value;
+  }
   async function health() {
     try {
       const response = await fetch(`${base}/v4/info`, { headers: { Authorization: password }, signal: AbortSignal.timeout(7000) });
@@ -178,5 +195,5 @@ export function createLavalink(config) {
       return { connected: true, version: info.version?.semver || 'v4', managers: Array.isArray(info.sourceManagers) ? info.sourceManagers : [] };
     } catch (error) { return { connected: false, version: null, error: error.message, managers: [] }; }
   }
-  return { search, health, resolveTrack, related };
+    return { search, health, resolveTrack, related, loadPlaylist, searchPlaylists: searchYoutubePlaylists };
 }
