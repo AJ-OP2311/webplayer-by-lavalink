@@ -60,19 +60,6 @@ function Empty({ icon: Icon = Music2, title, desc, action, onAction }) {
   return <div className="empty-state"><div className="empty-icon"><Icon size={26}/></div><h3>{title}</h3><p>{desc}</p>{action && <button className="btn primary" onClick={onAction}>{action}<ArrowRight size={16}/></button>}</div>;
 }
 
-function PlaylistShelf({ items, onOpen, busy }) {
-  return <section className="playlist-shelf">
-    <div className="section-head"><h2>Playlists</h2><span className="muted">Tap karo, saare gaane library mein add ho jayenge</span></div>
-    <div className="user-playlists">{items.map(p =>
-      <button key={p.id} className="user-playlist-card" disabled={!!busy} onClick={() => onOpen(p)}>
-        <div className="user-playlist-art playlist-cover">{p.image ? <img src={p.image} alt="" loading="lazy"/> : <ListMusic size={35}/>}</div>
-        <strong>{p.title}</strong>
-        <small>{busy === p.id ? 'Adding…' : `${p.author || 'YouTube'}${p.count ? ' · ' + p.count + ' songs' : ''}`}</small>
-      </button>)}
-    </div>
-  </section>;
-}
-
 export default function App() {
   const audio = useMemo(() => {
     const player = new Audio(); player.preload = 'metadata'; player.crossOrigin = 'anonymous'; return player;
@@ -87,9 +74,6 @@ export default function App() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [results, setResults] = useState([]);
-  const [playlistHits, setPlaylistHits] = useState([]);
-  const [importing, setImporting] = useState('');
-  const searchTicket = useRef(0);
   const [searchError, setSearchError] = useState('');
   const [discover, setDiscover] = useState({ desi: [], energy: [], global: [], focus: [] });
   const [discoverLoading, setDiscoverLoading] = useState(true);
@@ -276,15 +260,8 @@ export default function App() {
 
   async function doSearch(query = searchValue, source = searchSource) {
     const q = String(query || '').trim(); if (!q) return;
-    const ticket = ++searchTicket.current;
-    setSearchTitle(q); setSearchValue(''); setSearchLoading(true); setSearchError(''); setResults([]); setPlaylistHits([]);
+    setSearchTitle(q); setSearchValue(''); setSearchLoading(true); setSearchError(''); setResults([]);
     setPage('search'); setExpanded(false); setMobileNav(false);
-    // YouTube selected ho to playlists bhi saath mein dhundo (gaanon ko block nahi karta)
-    if (source === 'youtube' && !/^https?:\/\//i.test(q)) {
-      api(`/api/playlist-search?q=${encodeURIComponent(q)}`, { timeout: 20000 })
-        .then(d => { if (ticket === searchTicket.current) setPlaylistHits(d.playlists || []); })
-        .catch(() => {});
-    }
     try {
       const data = await api(`/api/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`, { timeout: 55000 });
       if (data.error) setSearchError(data.error);
@@ -314,19 +291,6 @@ export default function App() {
     if (!name) { setToast('Enter a playlist name'); return; }
     const playlist = { id: 'pl_' + Date.now().toString(36), name, tracks: withTrack ? [withTrack] : [], created: Date.now() };
     setPlaylists(old => [playlist, ...old]); setPlaylistModal(null); setNewPlaylist(''); setToast('Playlist created');
-  }
-  async function importPlaylist(p) {
-    if (importing) return;
-    setImporting(p.id); setToast('Loading playlist…');
-    try {
-      const data = await api(`/api/playlist?id=${encodeURIComponent(p.id)}`, { timeout: 70000 });
-      if (!data.tracks?.length) throw new Error('This playlist is empty or private.');
-      const pl = { id: 'pl_' + Date.now().toString(36), name: String(data.name || p.title).slice(0, 48), tracks: uniqueTracks(data.tracks), created: Date.now(), imported: true };
-      setPlaylists(old => [pl, ...old]);
-      setSelectedPlaylist(pl.id); navigate('library');
-      setToast(`${pl.tracks.length} songs added`);
-    } catch (e) { setToast(e.message); }
-    finally { setImporting(''); }
   }
   function addToPlaylist(playlistId, track) {
     setPlaylists(old => old.map(p => p.id === playlistId ? { ...p, tracks: uniqueTracks([...(p.tracks || []), track]) } : p));
@@ -399,7 +363,7 @@ export default function App() {
           </>}
         </>}
         {!expanded && page === 'explore' && <><div className="page-heading"><span className="overline">FIND SOMETHING NEW</span><h1>Go where the <em>music</em> takes you.</h1><p>Eight worlds of music. One place for all of it.</p></div><div className="section-head"><h2>Explore platforms</h2><span className="muted">Select a platform to search its catalog</span></div><div className="services-grid">{SERVICES.map((s, i) => <button key={s.key} className={'service-tile service-tile-' + i} onClick={() => { setSearchSource(s.key); searchRef.current?.focus(); }}><img src={s.icon} alt=""/><span><strong>{s.name}</strong><small>{s.mode}</small></span><ArrowRight size={19}/></button>)}</div><div className="section-head explore-mood-head"><div><span className="overline">TAKE A DETOUR</span><h2>Made for your mood</h2></div></div><div className="mood-grid expanded-moods">{moods.map(m => <button className={'mood-card mood-' + m.theme} key={m.key} onClick={() => startMood(m.key)}><span className="mood-number">{m.number} / EDITION</span><span className="mood-icon"><Waves size={22}/></span><span className="mood-name">{m.name}</span><span className="mood-caption">{m.desc}</span><ArrowRight className="mood-arrow" size={20}/></button>)}</div></>}
-        {!expanded && page === 'search' && <><div className="page-heading search-heading"><span className="overline">SEARCH RESULTS</span><h1 title={searchTitle}>{searchTitle}</h1><p>{searchLoading ? 'Finding the right sound...' : searchError ? 'Something interrupted your search' : `${results.length} ${results.length === 1 ? 'track' : 'tracks'} discovered`}</p></div>{!searchLoading && playlistHits.length > 0 && <PlaylistShelf items={playlistHits} onOpen={importPlaylist} busy={importing}/>}{searchLoading ? <LoadingTracks/> : searchError ? <Empty icon={CircleAlert} title="Couldn't load this music" desc={searchError} action="Try another search" onAction={() => searchRef.current?.focus()}/> : results.length ? <TrackRows tracks={results} onPlay={playTrack} onLike={toggleFavorite} isLiked={liked} onAdd={openAdd} onShare={shareTrack} highlight={idFor(current)} /> : <Empty icon={Search} title="Nothing on this frequency" desc="No tracks found. Try different keywords or select another platform." action="Search again" onAction={() => searchRef.current?.focus()}/>}</>}
+        {!expanded && page === 'search' && <><div className="page-heading search-heading"><span className="overline">SEARCH RESULTS</span><h1 title={searchTitle}>{searchTitle}</h1><p>{searchLoading ? 'Finding the right sound...' : searchError ? 'Something interrupted your search' : `${results.length} ${results.length === 1 ? 'track' : 'tracks'} discovered`}</p></div>{searchLoading ? <LoadingTracks/> : searchError ? <Empty icon={CircleAlert} title="Couldn't load this music" desc={searchError} action="Try another search" onAction={() => searchRef.current?.focus()}/> : results.length ? <TrackRows tracks={results} onPlay={playTrack} onLike={toggleFavorite} isLiked={liked} onAdd={openAdd} onShare={shareTrack} highlight={idFor(current)} /> : <Empty icon={Search} title="Nothing on this frequency" desc="No tracks found. Try different keywords or select another platform." action="Search again" onAction={() => searchRef.current?.focus()}/>}</>}
         {!expanded && page === 'history' && <><div className="page-heading"><span className="overline">YOUR PERSONAL REWIND</span><h1>Recently <em>played.</em></h1><p>All the sounds that stayed with you.</p></div>{recent.length ? <TrackRows tracks={recent} onPlay={playTrack} onLike={toggleFavorite} isLiked={liked} onAdd={openAdd} onShare={shareTrack} highlight={idFor(current)}/> : <Empty icon={Disc3} title="Your story starts with a song" desc="Music you listen to will appear here." action="Explore music" onAction={() => navigate('explore')}/>}</>}
         {!expanded && page === 'library' && <><div className="page-heading library-header"><div><span className="overline">THE SOUNDS YOU KEEP</span><h1>Your <em>library.</em></h1><p>Save what moves you. Return whenever you want.</p></div><button className="btn primary" onClick={() => { setPlaylistModal('new'); setNewPlaylist(''); }}><Plus size={17}/> New playlist</button></div>
           {selectedPlaylist && myPlaylist ? <><div className="playlist-spotlight"><button className="back-link" onClick={() => setSelectedPlaylist(null)}><ArrowLeft size={17}/> All playlists</button><div className="playlist-spotlight-row"><span className="playlist-mosaic"><ListMusic size={46}/></span><div><span className="overline">YOUR PLAYLIST</span><h2>{myPlaylist.name}</h2><p>{myPlaylist.tracks.length} saved tracks</p><div className="playlist-buttons"><button className="btn primary" disabled={!myPlaylist.tracks.length} onClick={() => playTrack(myPlaylist.tracks[0], myPlaylist.tracks)}><Play size={16} fill="currentColor"/> Play playlist</button><button className="btn ghost danger" onClick={() => removePlaylist(myPlaylist.id)}>Delete playlist</button></div></div></div></div>{myPlaylist.tracks.length ? <TrackRows tracks={myPlaylist.tracks} onPlay={playTrack} onLike={toggleFavorite} isLiked={liked} onAdd={openAdd} onShare={shareTrack} highlight={idFor(current)} queueContext/> : <Empty title="An empty space for your music" desc="Add songs using the plus button beside any track." action="Discover tracks" onAction={() => navigate('explore')}/>}</> : <><div className="library-overview"><button onClick={() => { setSelectedPlaylist(null); document.getElementById('favorites-section')?.scrollIntoView({ behavior: 'smooth' }); }} className="library-summary favorite-summary"><Heart size={27} fill="currentColor"/><strong>Liked songs</strong><small>{favorites.length} tracks</small></button><button onClick={() => { setPlaylistModal('new'); setNewPlaylist(''); }} className="library-summary create-summary"><Plus size={28}/><strong>Create playlist</strong><small>Your perfect mix starts here</small></button></div>{playlists.length > 0 && <><div className="section-head"><h2>Made by you</h2></div><div className="user-playlists">{playlists.map(p => <button onClick={() => setSelectedPlaylist(p.id)} className="user-playlist-card" key={p.id}><div className="user-playlist-art">{p.tracks.slice(0,4).map(t => <Cover track={t} key={idFor(t)}/>)}{!p.tracks.length && <ListMusic size={35}/>}</div><strong>{p.name}</strong><small>{p.tracks.length} songs</small></button>)}</div></>}<div className="section-head favorites-section" id="favorites-section"><div><span className="overline">THE ONES THAT STAY</span><h2>Favorite tracks</h2></div></div>{favorites.length ? <TrackRows tracks={favorites} onPlay={playTrack} onLike={toggleFavorite} isLiked={liked} onAdd={openAdd} onShare={shareTrack} highlight={idFor(current)}/> : <Empty icon={Heart} title="Fall in love with a song" desc="Heart your favorite tracks, and they'll live here." action="Discover music" onAction={() => navigate('explore')}/>}</>}
