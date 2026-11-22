@@ -4,7 +4,7 @@
   "allowedOrigins": [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://webplayer-by-lavalink.vercel.app"
+    "https://webplayer-by-lavalink-cyan.vercel.app/"
   ],
   "lavalink": {
     "url": "http://dono-03.danbot.host:4722",
