@@ -77,3 +77,21 @@ The **v3 React/UI redesign preserves the previously working v2.1 transport**; it
 No real multi-device authentication, shared playlists, distributed cache, database, billing/quotas, global CDN or licensing system is implemented. The simple IP rate limiter protects only a single Node process. Public production release requires authentication, observability, legal review of source-provider terms/music rights, a scalable media transport and per-source integration tests.
 
 **Validation:** 12 backend automated tests, server smoke test, JSX syntax transpilation, and desktop/mobile **CSS design previews**. Package dependencies could not be installed in the generation environment because access to the npm registry was unavailable, so an actual Vite production build and live end-to-end playback on your node are still unverified. Preview images are **static design mocks**, not claimed screenshots of the compiled React app.
+
+## Live lyrics
+
+Start a song, then select the microphone icon in the bottom player bar (desktop or mobile), or select **Lyrics** in the expanded Now Playing view.
+
+- Lyrics use LRCLIB via `POST /api/lyrics`. The API searches the track title, artist and duration in seconds, cleans common video suffixes, and uses an artist/title search fallback with a five-second duration tolerance.
+- The current line follows the browser's actual audio clock. Pause, resume and seeking do not require a separate lyrics timer on the server. Click a timed line to seek using the existing HTML audio player; the underlying streaming implementation is unchanged.
+- Scroll manually to browse ahead, then select **Follow current line** to resume auto-scrolling. The timer icon allows a per-view adjustment in 250 ms steps (positive = earlier, negative = later).
+- Unsynced lyrics are explicitly marked as text-only; instrumental, unavailable, loading and provider-error states have their own display. Coverage and accuracy depend on LRCLIB and the recording being played.
+- No new npm packages, Lavalink plugin or credentials are needed. The backend caches results in memory for one hour (five minutes for missing results) and deduplicates simultaneous lookups.
+
+### Setup / update
+
+Keep your own `config.json` from the previous project. For a new setup, copy `config.example.json` to `config.json` and configure your Lavalink details. Install with `npm install`, then `npm run dev`. For a self-hosted production deployment use `npm run build` followed by `npm start`.
+
+If the frontend is hosted on Vercel separately, redeploy the Node API too: the new lyrics endpoint runs on that backend, not the Vite static frontend. Keep the existing `VITE_API_BASE` and allowed-origin configuration. Do not commit the private `config.json`.
+
+Run `node --test tests/lyrics.test.mjs` for the lyrics tests. The original upload already had two failing recommendation assertions in `tests/related.test.mjs` (YouTube Music vs YouTube URL and search prefix); their implementation and tests are left unchanged by this feature.

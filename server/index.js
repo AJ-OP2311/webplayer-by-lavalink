@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLavalink } from './lavalink.js';
 import { createStream } from './stream.js';
+import { createLyricsService } from './lyrics.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fileConfig = path.join(ROOT, 'config.json');
@@ -18,6 +19,7 @@ const publicRoot = path.join(ROOT, 'dist');
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json' };
 const origins = new Set(config.allowedOrigins || []);
 const counters = new Map();
+const findLyrics = createLyricsService();
 const discovery = { time: 0, payload: null };
 const MOODS = Object.freeze({ afterhours: 'night drive chill music', desi: 'bollywood romantic hits', energy: 'phonk workout music', focus: 'lofi focus instrumentals', global: 'indie pop favorites', pulse: 'electronic dance music' });
 const safe = (value, length = 160) => String(value || '').trim().slice(0, length);
@@ -86,6 +88,11 @@ async function handler(req, res) {
         const name = safe(url.searchParams.get('name'), 30);
         if (!Object.hasOwn(MOODS, name)) return json(res, { error: 'Unknown genre' }, 400);
         return json(res, await engine.search(MOODS[name]));
+      }
+      if (pathname === '/api/lyrics' && req.method === 'POST') {
+        const track = await readJSON(req);
+        if (!track || typeof track.title !== 'string' || !track.title.trim()) return json(res, { error: 'Missing track title' }, 400);
+        return json(res, await findLyrics(track));
       }
       if (pathname === '/api/related' && req.method === 'POST') {
         const data = await readJSON(req);
